@@ -39,6 +39,7 @@ mcp = FastMCP(
 def _norm(text: str) -> str:
     """Нормализация: регистр, ё->е, сжатие пробелов, очистка мусора OCR."""
     text = unicodedata.normalize("NFKC", text or "")
+    text = text.replace("\u00ad", "").replace("\u2011", "-").replace("\u2010", "-")
     text = text.replace("ё", "е").lower()
     text = re.sub(r"[^\w\s%°.-]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -115,12 +116,13 @@ def search_spec(query: str, doc: str = "", limit: int = 5) -> str:
             return f"ОШИБКА: документ не проиндексирован: {f.stem}. Сначала вызови index_document."
         idx = json.loads(f.read_text(encoding="utf-8"))
         for pg in idx["pages"]:
+            text_n = _norm(pg["text"])
             score = max(
-                fuzz.token_sort_ratio(query_n, _norm(pg["text"])),
-                fuzz.partial_ratio(query_n, _norm(pg["text"])[:5000]),
+                fuzz.token_sort_ratio(query_n, text_n),
+                fuzz.partial_ratio(query_n, text_n[:5000]),
             )
-            # бонус за точное вхождение подстроки
-            if query_n in _norm(pg["text"]):
+            # бонус: точное вхождение подстроки ИЛИ все токены запроса найдены на странице
+            if query_n in text_n or all(tok in text_n for tok in query_n.split()):
                 score = max(score, 95.0)
             candidates.append((score, idx["source"], pg["page"], pg["text"]))
 
