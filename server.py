@@ -250,5 +250,9 @@ def ocr_page(path: str, page: int, ollama_url: str = "http://localhost:11434", m
         return f"ОШИБКА OCR (Ollama {ollama_url}): {e}"
 
 
-if __name__ == "__main__":
+def main():
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

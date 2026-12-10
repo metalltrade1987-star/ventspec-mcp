@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ventspec-mcp"
+version = "0.1.0"
+description = "MCP server for engineering spec documents: PDF indexing, fuzzy search, item matching, vision OCR"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=1.0",
+    "pypdf>=4.0",
+    "rapidfuzz>=3.0",
+]
+
+[project.optional-dependencies]
+ocr = ["pdf2image", "requests"]
+
+[project.scripts]
+ventspec-mcp = "server:main"
+
+[tool.setuptools]
+py-modules = ["server"]
