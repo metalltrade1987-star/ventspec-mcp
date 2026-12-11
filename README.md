@@ -40,7 +40,7 @@ MCP-сервер, который даёт ИИ-агентам (Pi, Claude, Curso
 ### 1. Зависимости
 
 ```bash
-pip install mcp pypdf rapidfuzz
+pip install -r requirements.txt   # mcp<2, pypdf, rapidfuzz
 # опционально для ocr_page:
 pip install pdf2image requests   # + poppler-utils и Ollama с qwen2.5vl:7b
 ```
@@ -58,7 +58,7 @@ pi mcp add ventspec -- python <путь>/ventspec-mcp/server.py
   "mcpServers": {
     "ventspec": {
       "command": "python",
-      "args": ["D:/ventspec-mcp/server.py"]
+      "args": ["<путь>/ventspec-mcp/server.py"]
     }
   }
 }
