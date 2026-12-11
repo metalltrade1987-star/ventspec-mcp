@@ -45,6 +45,14 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _display(text: str) -> str:
+    """Чистим текст для вывода агенту: неразрывные пробелы (PDF/OCR-артефакты),
+    мягкие дефисы в обычные дефисы, переносы строк в пробелы."""
+    text = (text or "").replace("\u00a0", " ").replace("\u00ad", "-")
+    text = re.sub(r"\s*\n\s*", " ", text)
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
+
+
 def _index_path(doc_key: str) -> Path:
     return INDEX_DIR / f"{re.sub(r'[^a-z0-9_.-]', '_', doc_key.lower())}.json"
 
@@ -129,7 +137,7 @@ def search_spec(query: str, doc: str = "", limit: int = 5) -> str:
     candidates.sort(key=lambda x: -x[0])
     out = []
     for score, source, page, text in candidates[:limit]:
-        snippet = text[:400].replace("\n", " ")
+        snippet = _display(text)[:400]
         out.append(f"[{score:.0f}%] {Path(source).name}, стр. {page}: {snippet}")
     if not out:
         return "Ничего не найдено."
@@ -151,7 +159,7 @@ def read_page(path: str, page: int) -> str:
     if not (1 <= page <= len(reader.pages)):
         return f"ОШИБКА: в документе {len(reader.pages)} страниц, запрошена {page}."
     text = _page_text(reader, page - 1)
-    return text.strip()[:8000] if text.strip() else "На странице нет извлекаемого текста (вероятно, скан — используй ocr_page)."
+    return _display(text)[:8000] if text.strip() else "На странице нет извлекаемого текста (вероятно, скан — используй ocr_page)."
 
 
 @mcp.tool()
@@ -167,6 +175,12 @@ def match_items(items_a: list[dict], items_b: list[dict], threshold: float = 75.
         name = _norm(str(it.get("name", "")))
         qty = str(it.get("qty", "")).strip()
         return {"name": name, "qty": qty, "raw": it}
+
+    def fmt(it: dict) -> str:
+        """Человекочитаемый вид позиции: «Клапан воздушный 245645-002 (4)»."""
+        name = str(it.get("name", "")).strip()
+        qty = str(it.get("qty", "")).strip()
+        return f"{name} ({qty})" if qty else name
 
     a = [norm_item(x) for x in items_a]
     b = [norm_item(x) for x in items_b]
@@ -198,14 +212,19 @@ def match_items(items_a: list[dict], items_b: list[dict], threshold: float = 75.
     bad = [m for m in matched if not m["qty_match"]]
     lines.append(f"== Совпало с расхождением количества: {len(bad)}")
     for m in bad:
-        lines.append(f"  [{m['score']}%] проект: {m['project']} <-> КП: {m['kp']}")
+        lines.append(
+            f"  [{m['score']}%] {fmt(m['project'])} → КП предлагает: "
+            f"{m['kp'].get('qty', '?')}"
+        )
     lines.append(f"== Совпало полностью: {len(ok)}")
+    for m in sorted(ok, key=lambda x: -x["score"]):
+        lines.append(f"  [{m['score']}%] {fmt(m['project'])}")
     lines.append(f"== Нет в сверяемом перечне: {len(unmatched)}")
     for u in unmatched:
-        lines.append(f"  - {u}")
+        lines.append(f"  - {fmt(u)}")
     lines.append(f"== Есть только в сверяемом перечне: {len(extra)}")
     for e in extra:
-        lines.append(f"  + {e}")
+        lines.append(f"  + {fmt(e)}")
     return "\n".join(lines)
 
 
